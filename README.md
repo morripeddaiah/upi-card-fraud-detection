@@ -1,3 +1,13 @@
+---
+title: SentinelPay Fraud Detection SOC
+emoji: 🛡️
+colorFrom: red
+colorTo: yellow
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # SentinelPay — Real-Time Credit Card & UPI Fraud Detection
 
 A real-time fraud detection and Security Operations Center (SOC) platform combining **supervised ML (`RandomForestClassifier`)**, **unsupervised anomaly detection (`IsolationForest`)**, and **deterministic security rules** to score Credit Card and UPI transactions in milliseconds.
