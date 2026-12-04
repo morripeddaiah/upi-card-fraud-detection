@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelPay — Real-Time Card &amp; UPI Fraud SOC</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">SP</div>
+      <div>
+        <h1>SentinelPay SOC</h1>
+        <p>Real-Time Credit Card &amp; UPI Fraud Detection (RandomForest + IsolationForest + Rules)</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="simulateStreamBtn" class="btn btn-primary">Simulate Live Stream (8 Txns)</button>
+      <button id="retrainBtn" class="btn btn-secondary">Retrain ML Model</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <article class="kpi-card">
+        <span class="kpi-label">Transactions Scored</span>
+        <strong class="kpi-value" id="kpiTotal">0</strong>
+        <span class="kpi-sub" id="kpiAvgRisk">Avg Risk Score: 0%</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Blocked Attacks</span>
+        <strong class="kpi-value danger" id="kpiBlocked">0</strong>
+        <span class="kpi-sub" id="kpiPreventedLoss">Prevented Loss: ₹0</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Step-Up OTP Challenges</span>
+        <strong class="kpi-value warn" id="kpiStepUp">0</strong>
+        <span class="kpi-sub">Medium-risk verification</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Model ROC-AUC / PR-AUC</span>
+        <strong class="kpi-value accent" id="kpiAuc">—</strong>
+        <span class="kpi-sub" id="kpiF1">Precision: — | Recall: — | F1: —</span>
+      </article>
+    </section>
+
+    <section class="two-col">
+      <!-- Real-Time Scorer -->
+      <article class="card">
+        <div class="card-header">
+          <h2>Real-Time Transaction Scorer</h2>
+          <div class="preset-btns">
+            <button id="fillLegitBtn" type="button" class="btn btn-secondary btn-sm">Fill Safe UPI</button>
+            <button id="fillAttackBtn" type="button" class="btn btn-danger-sm">Fill Attack Vector</button>
+          </div>
+        </div>
+        <form id="scoreForm" class="score-form">
+          <div class="form-row">
+            <label>Channel
+              <select id="fChannel">
+                <option value="UPI">UPI</option>
+                <option value="CARD">CARD</option>
+              </select>
+            </label>
+            <label>Merchant Category
+              <select id="fCategory">
+                <option value="groceries">Groceries</option>
+                <option value="utilities">Utilities</option>
+                <option value="dining">Dining</option>
+                <option value="p2p_transfer">P2P Transfer</option>
+                <option value="electronics">Electronics</option>
+                <option value="travel">Travel</option>
+                <option value="gaming">Gaming</option>
+                <option value="crypto_exchange">Crypto Exchange</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-row">
+            <label>Amount (₹)
+              <input type="number" id="fAmount" min="1" step="0.01" value="850" required />
+            </label>
+            <label>Spend vs Historical Avg (x)
+              <input type="number" id="fRatio" min="0.1" step="0.1" value="1.1" required />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>Hour of Day (0-23)
+              <input type="number" id="fHour" min="0" max="23" value="14" required />
+            </label>
+            <label>1h Tx Velocity
+              <input type="number" id="fVelocity" min="0" max="100" value="1" required />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>Geo Distance (km)
+              <input type="number" id="fGeo" min="0" step="0.1" value="2.5" required />
+            </label>
+            <label>Failed PIN/OTP Attempts
+              <input type="number" id="fFailedPin" min="0" max="20" value="0" required />
+            </label>
+          </div>
+          <div class="checkbox-row">
+            <label class="inline-check"><input type="checkbox" id="fNewDevice" /> New / Unrecognized Device</label>
+            <label class="inline-check"><input type="checkbox" id="fIntl" /> International Transaction</label>
+          </div>
+          <button type="submit" class="btn btn-primary">Evaluate Risk in Real Time</button>
+        </form>
+
+        <div id="latestVerdict" class="verdict-box hidden"></div>
+      </article>
+
+      <!-- Feature Importance & Decision Mix -->
+      <article class="card">
+        <div class="card-header">
+          <h2>Model Explainability &amp; Decision Mix</h2>
+          <span class="badge" id="confusionBadge">Confusion Matrix</span>
+        </div>
+        <div class="charts-stack">
+          <div class="chart-box"><canvas id="featureChart"></canvas></div>
+          <div class="chart-box-sm"><canvas id="decisionChart"></canvas></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Live SOC Audit Table -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Security Operations Audit Log</h2>
+        <div class="filters">
+          <select id="filterDecision">
+            <option value="">All Decisions</option>
+            <option value="BLOCK">BLOCK</option>
+            <option value="STEP_UP_OTP">STEP_UP_OTP</option>
+            <option value="APPROVE">APPROVE</option>
+          </select>
+          <select id="filterChannel">
+            <option value="">All Channels</option>
+            <option value="UPI">UPI</option>
+            <option value="CARD">CARD</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tx Ref</th>
+              <th>Channel</th>
+              <th>Category</th>
+              <th class="num">Amount</th>
+              <th class="num">ML Prob</th>
+              <th class="num">Risk Score</th>
+              <th>Decision</th>
+              <th>Risk Signals</th>
+              <th>Analyst Review</th>
+            </tr>
+          </thead>
+          <tbody id="eventsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>
