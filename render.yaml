@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: sentinelpay-fraud-detection
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
